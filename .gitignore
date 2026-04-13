@@ -1,0 +1,12 @@
+runs/*.pkl
+start.sh
+
+**.python-version
+**__pycache__/
+**.lock
+
+**.venv/
+**node_modules/
+**dist/
+**.DS_Store
+

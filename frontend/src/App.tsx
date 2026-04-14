@@ -88,10 +88,20 @@ const DEFAULT_STATION_LAYOUT = `{
   ]
 }`
 
+const LS_CONFIG_KEY = 'chargax_config'
+const LS_LAYOUT_KEY = 'chargax_station_layout'
+
 function App() {
   const [identifier, setIdentifier] = useState('')
-  const [configText, setConfigText] = useState(DEFAULT_CONFIG)
-  const [stationLayoutText, setStationLayoutText] = useState(DEFAULT_STATION_LAYOUT)
+  const [configText, setConfigText] = useState(
+    () => localStorage.getItem(LS_CONFIG_KEY) ?? DEFAULT_CONFIG
+  )
+  const [stationLayoutText, setStationLayoutText] = useState(
+    () => localStorage.getItem(LS_LAYOUT_KEY) ?? DEFAULT_STATION_LAYOUT
+  )
+
+  useEffect(() => { localStorage.setItem(LS_CONFIG_KEY, configText) }, [configText])
+  useEffect(() => { localStorage.setItem(LS_LAYOUT_KEY, stationLayoutText) }, [stationLayoutText])
   
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
@@ -239,9 +249,8 @@ function App() {
                 <div className="space-y-2 pt-2">
                   <Tabs defaultValue="json" className="w-full">
                     <div className="flex items-center justify-between mb-2">
-                      <label className="text-sm font-semibold text-slate-700 text-indigo-600 flex items-center gap-2">
+                      <label className="text-sm font-semibold text-slate-700">
                         Station Layout
-                        <span className="bg-indigo-100 text-indigo-700 text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">New</span>
                       </label>
                       <TabsList className="grid w-[160px] grid-cols-2 h-8 bg-slate-100/80">
                         <TabsTrigger value="json" className="text-[11px] data-[state=active]:bg-white data-[state=active]:text-indigo-700">JSON</TabsTrigger>
@@ -258,7 +267,7 @@ function App() {
                       <p className="text-xs text-slate-400">Define the physical bounds and topology of EVSEs & Batteries.</p>
                     </TabsContent>
                     <TabsContent value="visual" className="focus-visible:outline-none">
-                      <StationVisualizer layoutJson={stationLayoutText} />
+                      <StationVisualizer layoutJson={stationLayoutText} onChange={setStationLayoutText} />
                     </TabsContent>
                   </Tabs>
                 </div>

@@ -68,6 +68,38 @@ def list_runs():
     return {"runs": files}
 
 
+ENV_STATE_METRICS = [
+    "profit",
+    "uncharged_percentages",
+    "uncharged_kw",
+    "charged_overtime",
+    "charged_undertime",
+    "rejected_customers",
+    "left_customers",
+    "exceeded_capacity",
+    "total_charged_kw",
+    "total_discharged_kw",
+]
+
+LOG_STATE_METRICS = [
+    "episode_returns",
+    "returned_episode_returns",
+]
+
+
+def _extract_2d(arr) -> Optional[list]:
+    """Convert a JAX/numpy array to a nested Python list, returning None on failure."""
+    try:
+        a = np.array(arr)
+        if a.ndim == 3 and a.shape[2] == 1:
+            a = a[:, :, 0]
+        if a.ndim != 2:
+            return None
+        return a.tolist()
+    except Exception:
+        return None
+
+
 @app.get("/api/runs/{filename}")
 def get_run_details(filename: str):
     """Get the details of a specific run."""
@@ -82,15 +114,38 @@ def get_run_details(filename: str):
         states = pickle.load(f)
 
     try:
-        # Extract the profit array [repetitions, timesteps]
-        profit = np.array(states.env_state.profit)
+        metrics: Dict[str, Any] = {}
+
+        for key in ENV_STATE_METRICS:
+            arr = getattr(states.env_state, key, None)
+            if arr is not None:
+                data = _extract_2d(arr)
+                if data is not None:
+                    metrics[key] = data
+
+        for key in LOG_STATE_METRICS:
+            arr = getattr(states, key, None)
+            if arr is not None:
+                data = _extract_2d(arr)
+                if data is not None:
+                    metrics[key] = data
+
+        if not metrics:
+            raise ValueError("No recognisable metric arrays found in pickle.")
+
+        # Derive shape from the first available metric
+        first = next(iter(metrics.values()))
+        repetitions = len(first)
+        timesteps = len(first[0]) if repetitions > 0 else 0
 
         return {
             "filename": filename,
-            "profit": profit.tolist(),
-            "repetitions": profit.shape[0] if len(profit.shape) > 0 else 0,
-            "timesteps": profit.shape[1] if len(profit.shape) > 1 else 0,
+            "repetitions": repetitions,
+            "timesteps": timesteps,
+            "metrics": metrics,
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to extract data: {str(e)}")
 
